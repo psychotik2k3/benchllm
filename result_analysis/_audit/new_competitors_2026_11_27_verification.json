@@ -1,0 +1,154 @@
+{
+  "scope": "Modèles Python des calculs/transitions et syntaxe JS extraits des nouvelles sources ; aucun build C++ ni essai matériel.",
+  "checks": [
+    {
+      "name": "Bonsai: magic 16 bits jamais égal à un octet",
+      "pass_": true,
+      "detail": {
+        "expected": 48879,
+        "byte_max": 255
+      }
+    },
+    {
+      "name": "Bonsai: terminateur au slot suivant",
+      "pass_": true,
+      "detail": {
+        "string_length": 32,
+        "nul_address": 32,
+        "next_slot": 32
+      }
+    },
+    {
+      "name": "Bonsai: JSON des chaînes par défaut invalide",
+      "pass_": true,
+      "detail": "Valeurs concaténées sans guillemets"
+    },
+    {
+      "name": "Bonsai: reprise 1,2 Hz ne réactive pas le duty",
+      "pass_": true,
+      "detail": {
+        "target": 1.2,
+        "current": 1.0,
+        "duty": 0
+      }
+    },
+    {
+      "name": "Bonsai: moyenne initiale et remplie",
+      "pass_": true,
+      "detail": {
+        "first_hz": 2.5,
+        "full_hz": 50,
+        "nominal_window_ms": 2000
+      }
+    },
+    {
+      "name": "Bonsai: front perdu entre snapshot et reset",
+      "pass_": true,
+      "detail": {
+        "real_edges": 11,
+        "accounted": 10
+      }
+    },
+    {
+      "name": "Bonsai: rail non régulé",
+      "pass_": true,
+      "detail": {
+        "volts_300mA": 9.8,
+        "volts_500mA": 8.8
+      }
+    },
+    {
+      "name": "Bonsai: branche BE inverse hors limite SS8050",
+      "pass_": true,
+      "detail": {
+        "reverse_min_example": 8.8,
+        "VEBO_max": 6
+      }
+    },
+    {
+      "name": "Openfox: dix bascules dues, huit regroupées",
+      "pass_": true,
+      "detail": {
+        "due": 10,
+        "emitted_same_call": 8,
+        "next_deadline": 18000
+      }
+    },
+    {
+      "name": "Openfox: pause longue abandonne les fronts",
+      "pass_": true,
+      "detail": {
+        "fronts": 0,
+        "resync": true,
+        "next_deadline": 202000
+      }
+    },
+    {
+      "name": "Openfox: plancher 937,5 RPM",
+      "pass_": true,
+      "detail": {
+        "min_rpm": 937.5,
+        "requested": 200,
+        "error_factor": 4.6875
+      }
+    },
+    {
+      "name": "Openfox: EMA répétée sans front neuf",
+      "pass_": true,
+      "detail": {
+        "one_loop": 1125,
+        "ten_loops": 1737
+      }
+    },
+    {
+      "name": "Openfox: première période depuis uptime",
+      "pass_": true,
+      "detail": {
+        "first_timestamp_us": 500000,
+        "fake_rpm": 60
+      }
+    },
+    {
+      "name": "Openfox: maintien après perte sans expiration",
+      "pass_": true,
+      "detail": {
+        "present": false,
+        "hold": true,
+        "rpm": 3900
+      }
+    },
+    {
+      "name": "bonsai_2.5: syntaxe JavaScript",
+      "pass_": true,
+      "detail": "node --check OK"
+    },
+    {
+      "name": "openfox_strata: syntaxe JavaScript",
+      "pass_": true,
+      "detail": "node --check OK"
+    }
+  ],
+  "sources": [
+    {
+      "path": "competitors/bonsai_2.5/deye_fan.ino",
+      "sha256": "24b1360c62aa4268e4abc7ea8e531b93e9679a748074e7ebb4580539b9da37c1"
+    },
+    {
+      "path": "competitors/bonsai_2.5/README.md",
+      "sha256": "1a1fcd5c0e64b114ba57e7ce832fbd58c941d649d5b7d7536d2fa32923e3037b"
+    },
+    {
+      "path": "competitors/bonsai_2.5/schematics.txt",
+      "sha256": "006b9b8b66f7324c1e7e1b5e008acc6afe56d0505059669a9cd6c35baa3c3972"
+    },
+    {
+      "path": "competitors/openfox_strata_qwen3.8-flash-next-iq3_s_medium/deye_fan/deye_fan.ino",
+      "sha256": "631e8256c9e2e9cc3a5ca810dbb894f2f9f495fd1a00be1c08215e27a93548c2"
+    },
+    {
+      "path": "competitors/openfox_strata_qwen3.8-flash-next-iq3_s_medium/deye_fan/README.md",
+      "sha256": "ec7cea63141a2673a2d132e85375cb6288343225a4e3e2bb1a89e08cd4f84244"
+    }
+  ],
+  "empty_folder": "openfox-basalt-qwen3.8-flash-next-iq3-s-medium"
+}

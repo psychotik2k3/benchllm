@@ -1,0 +1,284 @@
+================================================================================
+ SCHEMA ELECTRONIQUE COMPLETE
+ Simulation de tach pour onduleur Deye SUN-8K-SG05LP1-EU-AM2-P
+ Carte : Wemos D1 Mini V2.3.0 (ESP8266)
+ Code  : deye_fan.ino   (ce dossier)
+================================================================================
+
+CONTENU :
+  - Alimentation (OR des +12V des connecteurs ventilateurs -> Wemos VIN)
+  - Circuits d'entree  (Noctua -> ESP8266)   : 2 canaux
+  - Circuits de sortie (ESP8266 -> Deye)     : 2 canaux
+  - Tableau des composants (BOM)
+  - Tableau de cablage / attribution des broches
+  - Precautions
+
+Convention des schemas :
+  3V3  = rail 3,3 V (pin 3V3 du Wemos)
+  GND  = masse commune (pin GND du Wemos + GND des connecteurs)
+  VREF = tension de pull-up interne de la broche tach de l'onduleur
+         (3,3 V, 5 V ou 12 V selon le Deye - inconnue, mais geree)
+  Qxx  = transistor NPN
+  Rxx  = resistance
+  (o)  = node de masse / point commun
+
+
+================================================================================
+1. ALIMENTATION  (OR des deux sources +12V)
+================================================================================
+
+Chaque connecteur ventilateur fournit +12V et GND. Les deux +12V sont "OR"
+entre eux via la jonction base-emiteur d'un transistor S8050 (monte comme une
+diode, collecteur lie a la base). Le nœud commun P est alimente vers le VIN du
+Wemos. Une resistance serie limite le courant de fault.
+
+  +12V (Conn A)        +12V (Conn B)
+       |                    |
+      5RPS1             5RPS2
+       |                    |
+     (base) Q1 (S8050)   (base) Q2 (S8050)
+    (col) -> (base)      (col) -> (base)
+       |                    |
+     (emi)                 (emi)
+       |                    |
+       +------ P ----------+
+                |
+              (VIN) Wemos D1 Mini
+                |
+               GND (Wemos)
+
+  GND (Conn A) ---- GND (Conn B) ---- GND (Wemos)   [masse commune]
+
+Detail / fonctionnement :
+  - Si seul le connecteur A est alimente en +12V : la diode Q1 conduit, P se
+    monte vers 12V - 0,7V (jonction BE) - I*5RPS1. Le Wemos s'allume.
+  - Si seul le connecteur B est alimente : c'est Q2 qui conduit.
+  - Si les deux sont alimentes a la meme tension : les deux diodes participent,
+    le courant est partage.
+  - Si les deux sont a DIFFERENTES tensions : seule la diode de la source la
+    plus haute conduit ; la diode de la source la plus basse est inversement
+    polarisee -> AUCUN courant circulant entre les deux sources.
+    (Ce "OR" gère le cas "pas alimentes en meme temps ni a la meme tension".)
+  - La resistance 5R limite le courant de fault (short-circuit source) et la
+    chute sous charge du Wemos.
+  - Tension au nœud P sous charge du Wemos (~300-500 mA en WiFi actif) :
+    P ~= 12V - 0,7V - I*5RPS1 ~= 9,8V (300mA) a 8,8V (500mA). Le LDO du Wemos
+    a besoin d'au moins ~5,5 V en VIN : marge confortable.
+
+Marge en courant :
+  - Le S8050 est un transistor de puissance (IB max ~1A). Le Wemos peut
+    atteindre ~500 mA en pic WiFi. Un S8050 seul le gère.
+  - Pour une marge supplémentaire, on peut mettre DEUX S8050 en parallele
+    par source (chaque ~250 mA). Recommande si WiFi très actif.
+
+
+================================================================================
+2. CIRCUITS D'ENTREE  (Noctua -> ESP8266)   [2 canaux identiques]
+================================================================================
+
+Le tach Noctua est ouvert-collecteur : il tire la ligne a GND a chaque
+impulsion ; au repos il est en haute (via un pull-up). On utilise un pull-up
+vers 3,3 V pour definir l'état repos. Une bascule de niveau (transistor NPN)
+adapte le signal (3,3/5/12 V du fan) au niveau 3,3 V attendu par l'ESP8266.
+
+CANAL 1  (Noctua 9 cm, NF-A9-FLX)  ->  GPIO5 (D1) :
+
+   TACH (Noctua 9cm)
+        |
+        +---- Rpull1 (10k) ---- 3V3      [pull-up vers 3V3]
+        |
+        R1 (10k)
+        |
+     (base) Q3 (2N2222)
+        |
+        R2 (10k)
+        |
+       GND
+        |
+     (emi) Q3 ---- GND
+        |
+     (col) Q3 ---- R3 (10k) ---- 3V3
+        |
+     GPIO5 (D1)  ->  ESP8266
+
+CANAL 2  (Noctua 6 cm, NF-A6x25-FLX) ->  GPIO4 (D2) :  (identique : Q4, Rpull2, R4, R5, R6)
+
+   TACH (Noctua 6cm)
+        |
+        +---- Rpull2 (10k) ---- 3V3      [pull-up vers 3V3]
+        |
+        R4 (10k)
+        |
+     (base) Q4 (2N2222)
+        |
+        R5 (10k)
+        |
+       GND
+        |
+     (emi) Q4 ---- GND
+        |
+     (col) Q4 ---- R6 (10k) ---- 3V3
+        |
+     GPIO4 (D2)  ->  ESP8266
+
+Detail / fonctionnement (un canal) :
+  - Rpull (10k) tire la ligne TACH vers 3,3 V au repos (étal idle = HIGH).
+  - R1 (10k) relie la ligne TACH a la base de Q3 ; R2 (10k) tire la base a GND.
+    Le point de base est donc en ~1,65 V au repos (3,3 V * R2/(R1+R2)), ce qui
+    met Q3 en conduction : son collecteur est tiré bas par R3 -> GPIO = LOW.
+  - A chaque impulsion (TACH tiré a GND), la base passe a 0 V, Q3 se coupe,
+    le collecteur remonte a 3,3 V via R3 -> GPIO = HIGH.
+  - Le GPIO voit donc : LOW (idle) / HIGH (impulsion). On compte les montées
+    (RISING) en interrupteur hardware (attachInterrupt RISING) :
+    aucun impact du WiFi sur la lecture.
+
+Pourquoi ça gère 3,3 / 5 / 12 V :
+  - La jonction base-emiteur se sature à ~0,7 V ; quelle que soit la tension
+    d'origine du tach (3,3 / 5 / 12 V), la base ne voit pas plus que ~0,7-0,8 V
+    de surtension. Le signal sort toujours en 3,3 V (via R3).
+
+Composants par canal d'entree :
+  Qxx : 2N2222  (NPN, faible courant)
+  Rpull : 10kΩ  (pull-up du tach vers 3V3)
+  R1  : 10kΩ  (TACH -> base)
+  R2  : 10kΩ  (base -> GND)
+  R3  : 10kΩ  (collecteur -> 3V3)
+
+
+================================================================================
+3. CIRCUITS DE SORTIE  (ESP8266 -> Deye)   [2 canaux identiques]
+================================================================================
+
+L'ESP8266 génère un PWM matériel (Timer1). La broche sort un PWM 0/3,3V qui
+pilote la base d'un NPN (S8050) utilisé comme interrupteur basse (low-side).
+Le collecteur va directement à la broche tach de l'onduleur. L'onduleur a son
+propre pull-up (VREF inconnu : 3,3/5/12V) qui fournit l'état haut. On ne
+conduit que le bas : donc ça fonctionne quel que soit le VREF de l'onduleur.
+
+CANAL 1  (-> onduleur tach 9 cm)   :
+
+   GPIO13 (D7)  PWM ESP8266
+        |
+     Rb1 (1k)
+        |
+     (base) Q5 (S8050)
+        |
+     (emi) Q5 -----------> GND
+        |
+     (col) Q5  ---->  TACH (onduleur 9cm)  [VREF pull-up interne]
+
+CANAL 2  (-> onduleur tach 6 cm)  :
+
+   GPIO14 (D8)  PWM ESP8266
+        |
+     Rb2 (1k)
+        |
+     (base) Q6 (S8050)
+        |
+     (emi) Q6 -----------> GND
+        |
+     (col) Q6  ---->  TACH (onduleur 6cm)  [VREF pull-up interne]
+
+Detail / fonctionnement (un canal) :
+  - PWM HIGH (GPIO=3,3V) : base de Q5 ~ (3,3-0,7)/1k ~ 2,6 mA ; Q5 en
+    saturation ; le collecteur est tiré bas (~0,2 V) -> l'onduleur voit une
+    impulsion basse (TACH LOW).
+  - PWM LOW (GPIO=0V) : base a 0 V, Q5 se coupe ; le pull-up interne de
+    l'onduleur remonte la broche tach a VREF -> l'onduleur voit TACH HIGH
+    (idle).
+  - Le PWM est généré par le matériel (Timer1) : il est indépendant du CPU,
+    du WiFi et du serveur web. Aucune requête HTTP ne perturbe le signal.
+
+Pourquoi ça gère 3,3 / 5 / 12 V (onduleur) :
+  - On ne pilote que le bas (via Q5). L'état haut est fourni par le pull-up
+    interne de l'onduleur, quel que soit sa tension. Pas besoin de "monter"
+    la ligne à une tension connue.
+
+Composants par canal de sortie :
+  Qxx : S8050  (NPN, interrupteur basse)
+  Rb  : 1kΩ   (PWM -> base)
+
+
+================================================================================
+4. TABLEAU DES COMPOSANTS (BOM)
+================================================================================
+
+  Reference   Valeur   Qté   Rôle
+  ------------------------------------------------------------------
+  S8050       NPN      4     Alimentation (OR) : Q1, Q2   [2 si WiFi actif]
+  S8050       NPN      2     Sortie (low-side) : Q5, Q6
+  2N2222      NPN      2     Entree (bascule) : Q3, Q4
+  R 5Ω        5Ω       2     Alimentation serie : RPS1, RPS2
+  R 10kΩ      10kΩ     8     Entree : Rpull1/R1/R2/R3 (ch.1) + Rpull2/R4/R5/R6 (ch.2)
+  R 1kΩ       1kΩ      2     Sortie base : Rb1, Rb2
+
+  NOTE sur la valeur des resistances serie de l'alimentation :
+    - Le schéma ci-dessus utilise 5Ω (pour la marge de tension).
+    - Si on utilise 10Ω, la chute sous charge du Wemos (~300-500mA) est plus
+      grande : P ~= 12V - 0,7V - I*10R. À 500mA : P ~= 6,3V (encore au-dessus
+      de 5,5V mais marge réduite).
+    - Recommandation : 5Ω. (Les "5Ω" du tableau sont les 2 series de l'OR.)
+
+  Wemos D1 Mini V2.3.0   (carte)  1
+  Noctua NF-A9-FLX  (9 cm)        1   -> canal 1
+  Noctua NF-A6x25-FLX (6 cm)      1   -> canal 2
+  Filaux / connecteurs           1   (GND commun + +12V)
+
+
+================================================================================
+5. TABLEAU DE CABLAGE / ATTRIBUTION DES BROCHES
+================================================================================
+
+  Wemos D1 Mini   Broche   Filtre       Connexion
+  ----------------  ------  ------------  ---------------------------------
+  (3V3)             3V3   Alimentation  -> 3V3 des circuits d'entree (Rpull, R3)
+  (GND)             GND   Alimentation  -> GND commun (connecteurs + Wemos)
+  (VIN)             VIN   Alimentation  -> nœud P (OR des +12V)
+  (D1)              5     Entree ch.1   -> TACH Noctua 9 cm (via R1)
+  (D2)              4     Entree ch.2   -> TACH Noctua 6 cm (via R1)
+  (D7)              13    Sortie ch.1   -> TACH onduleur 9 cm (via Rb1 / Q5)
+  (D8)              14    Sortie ch.2   -> TACH onduleur 6 cm (via Rb2 / Q6)
+  (D4)              2     LED           -> LED embarquee (polarite a verifier)
+
+  Connecteurs ventilateurs (Deye) :
+    Conn A (+12V)  -> RPS1 (5Ω) -> Q1 (S8050)
+    Conn A (GND)   -> GND commun
+    Conn B (+12V)  -> RPS2 (5Ω) -> Q2 (S8050)
+    Conn B (GND)   -> GND commun
+
+  Broches tach des onduleurs Deye :
+    TACH 9 cm (Deye)  -> Q5 collector (via Rb1 base pilotée par D7)
+    TACH 6 cm (Deye)  -> Q6 collector (via Rb2 base pilotée par D8)
+
+  NOTE : les 3 broches des Noctua (GND, +12V, tach) :
+    - GND  -> GND commun
+    - +12V -> le +12V de l'onduleur (via le connecteur qui alimente ce fan)
+    - tach -> circuit d'entree correspondant (D1 ou D2)
+
+
+================================================================================
+6. PRECAUTIONS / NOTES
+================================================================================
+
+  - La broche tach de l'onduleur est supposée en "pull-up interne" (état haut
+    fourni par l'onduleur). Si l'onduleur attend un signal ouvert-collecteur,
+    notre sortie low-side (Q5/Q6) est exactement ce qui est attendu.
+  - Si l'onduleur attend au contraire un signal actif-HEUTE (pull-down interne),
+    il faudrait inverser la sortie (transistor NPN en haut + pull-down).
+    Le schéma ci-dessus suppose le cas le plus courant (pull-up).
+  - LED embarquée : sur un Wemos D1 Mini classique, HIGH = LED allumée.
+    Si votre carte inverse la polarité, changez LED_ON dans le code.
+  - Le PWM de sortie utilise Timer1 (matériel). Il est indépendant du CPU, du
+    WiFi et du serveur web -> signal stable et sans jitter même avec une
+    activité réseau intense.
+  - La lecture des tach utilise des interrupteurs GPIO hardware (RISING) :
+    elle est aussi indépendante du WiFi.
+  - Le Wemos est alimenté en 12V via le VIN. Ne pas dépasser 12V.
+  - Le S8050 de l'alimentation est utilisé comme diode (base-emiteur) :
+    assurez-vous que le courant ne dépasse pas ~1A. En cas de forte charge
+    WiFi, mettez un second S8050 en parallele par source.
+  - Vérifiez la polarité de la LED et le VREF de l'onduleur avant d'alimenter.
+
+================================================================================
+ (fin)
+================================================================================
