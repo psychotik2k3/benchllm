@@ -1,0 +1,125 @@
+{
+  "scope": "Modèles Python des chemins arithmétiques, de capture et arrêt ; contrôle statique du serveur. Aucun C++ compilé ni matériel mesuré. Pas de JavaScript dans la page.",
+  "checks": [
+    {
+      "name": "Plateau haut compté cent fois",
+      "pass_": true,
+      "detail": {
+        "high_samples": 100,
+        "recorded_edges": 100,
+        "output_period_us": 50
+      }
+    },
+    {
+      "name": "Tach 50 Hz ratio 2 comparé à la fausse mesure",
+      "pass_": true,
+      "detail": {
+        "expected_hz": 100,
+        "requested_hz": 20000.0,
+        "error_factor": 200
+      }
+    },
+    {
+      "name": "Perte LOW: ancienne consigne conservée",
+      "pass_": true,
+      "detail": {
+        "after_us": 5000000,
+        "retained_period_us": 10000,
+        "last_sample": 30000
+      }
+    },
+    {
+      "name": "RPM calculés sur âge, pas période",
+      "pass_": true,
+      "detail": {
+        "ages_us": [
+          100,
+          1000,
+          10000
+        ],
+        "rpm": [
+          600000.0,
+          60000.0,
+          6000.0
+        ]
+      }
+    },
+    {
+      "name": "PPR absent: affichage double à période 20 ms",
+      "pass_": true,
+      "detail": {
+        "displayed": 3000,
+        "expected_2PPR": 1500
+      }
+    },
+    {
+      "name": "Consigne nulle ne relâche pas une sortie haute",
+      "pass_": true,
+      "detail": {
+        "period_us": 0,
+        "output_high": true
+      }
+    },
+    {
+      "name": "Demi-période impaire tronquée",
+      "pass_": true,
+      "detail": {
+        "requested_period_us": 101,
+        "effective_period_us": 100
+      }
+    },
+    {
+      "name": "CRC16 CCITT-FALSE connu",
+      "pass_": true,
+      "detail": {
+        "check_hex": "0x29b1"
+      }
+    },
+    {
+      "name": "Recouvrement des int: lecture actuelle encore valide",
+      "pass_": true,
+      "detail": {
+        "prefix": "d10001d007d007",
+        "magic_write_bytes": 4,
+        "version_write_bytes": 4
+      }
+    },
+    {
+      "name": "Diviseur 10k/100k hors cible",
+      "pass_": true,
+      "detail": {
+        "node_at_12V": 10.909090909090908,
+        "node_at_5V": 4.545454545454546,
+        "claimed_max": 3.3
+      }
+    },
+    {
+      "name": "Budget tick 1 MHz",
+      "pass_": true,
+      "detail": {
+        "cycles_at_80MHz": 80,
+        "cycles_at_160MHz": 160,
+        "scope": "budget théorique, pas profilage ISR"
+      }
+    },
+    {
+      "name": "Serveur sans démarrage ni routes",
+      "pass_": true,
+      "detail": {
+        "handleClient_present": true,
+        "server_begin_present": false,
+        "routes_present": false
+      }
+    }
+  ],
+  "sources": [
+    {
+      "path": "competitors/strata_inkling2_mini_sq10/deye_fan.ino",
+      "sha256": "3306d2648361038db40bad27c466c74c4a811492501cf33ffd5b496385cf435c"
+    },
+    {
+      "path": "competitors/strata_inkling2_mini_sq10/schematic/schematic.md",
+      "sha256": "fd17de34e525323539d236fe882549e0eff5c9e15b0f8ed2b2cb74f87be7162a"
+    }
+  ]
+}
