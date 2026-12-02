@@ -83,6 +83,8 @@ Remarques :
 
 ## 📊 Résultats
 
+Le [classement GPT-5.6 par qualité de code](classement_qualite_code_gpt5.6.md) présente les 26 compétiteurs, leurs notes de code, leurs notes globales et un lien vers chaque analyse détaillée.
+
 Les analyses détaillées de chaque compétiteur sont stockées dans le dossier :
 
 ```
